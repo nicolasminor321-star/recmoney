@@ -904,6 +904,25 @@ body.locked .nudge{display:none}
   .a-top .btn.ghost{padding:7px 10px}
 }
 .a-earn b.num{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.me{gap:16px}
+.me-day{font-size:14px;font-weight:700;color:var(--muted)}
+.me-name{margin-top:4px;font-size:clamp(30px,4.6vw,52px)!important;line-height:1!important}
+.me-name em{font-style:normal;color:var(--cash)}
+.me-name em::after{display:none}
+.me-goal{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px 18px;transition:transform .15s}
+.me-goal:hover{transform:translateY(-2px)}
+.me-goal-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.me-goal-top span{font-size:13px;font-weight:700;color:var(--muted)}
+.me-goal-top b{font-family:var(--display);font-size:clamp(24px,6vw,30px);font-weight:800;letter-spacing:-.03em;color:var(--cash);white-space:nowrap}
+.me-bar{height:10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 10%,transparent);margin:12px 0 10px;overflow:hidden}
+.me-bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--xp);transition:width .6s}
+.me-goal.ok .me-bar i{background:var(--cash)}
+.me-goal-sub{font-size:13px;color:var(--muted);line-height:1.35}
+.me-goal.ok .me-goal-sub{color:var(--cash);font-weight:700}
+.me-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.me-stats div{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
+.me-stats b{display:block;font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-.03em;white-space:nowrap}
+.me-stats span{font-size:12px;color:var(--muted);line-height:1.25;display:block}
 </style>
 </head>
 <body>
@@ -1058,14 +1077,20 @@ body.locked .nudge{display:none}
     <!-- INÍCIO / MISSÕES -->
     <section class="view" id="v-missoes" aria-label="Missões">
       <div class="hero">
-        <div class="hero-l">
-          <span class="kicker"><i></i>Missões novas todo dia</span>
-          <h1>Sua rotina <em>vale dinheiro.</em></h1>
-          <p>Prenda o celular na testa, grave tarefas do dia a dia e receba via Pix. Seus vídeos ensinam robôs e IAs a fazer o que você faz.</p>
-          <div class="hero-stats">
-            <div><b class="num">R$ 1,2 mi</b><span>pagos à comunidade</span></div>
-            <div><b class="num">38 mil</b><span>pessoas gravando</span></div>
-            <div><b>até 25 min</b><span>para aprovar seu vídeo</span></div>
+        <div class="hero-l me">
+          <div class="me-hi">
+            <span class="me-day" id="me-day">Boa tarde</span>
+            <h1 class="me-name">Olá, <em id="me-name">você</em></h1>
+          </div>
+          <a class="me-goal" href="#carteira" data-v="carteira">
+            <div class="me-goal-top"><span>Seu saldo</span><b class="num" id="me-saldo">R$ 0,00</b></div>
+            <div class="me-bar"><i id="me-bar"></i></div>
+            <div class="me-goal-sub" id="me-goal">Meta de saque: R$ 70,00</div>
+          </a>
+          <div class="me-stats">
+            <div><b class="num" id="me-today">0/2</b><span id="me-today-l">missões hoje</span></div>
+            <div><b class="num" id="me-streak">0</b><span>dias seguidos</span></div>
+            <div><b class="num" id="me-ok">0</b><span>aprovadas</span></div>
           </div>
         </div>
         <div class="daily">
@@ -1440,6 +1465,23 @@ function route(){
 }
 window.addEventListener('hashchange',()=>{VIEW=null;route();});
 
+function meUI(){
+  try{
+    let u=null; try{u=JSON.parse(localStorage.getItem('recmoney-user')||'null')}catch(e){}
+    let nm=(u&&(u.name||(u.email||'').split('@')[0]))||'você'; nm=String(nm).trim().split(/\s+/)[0]; nm=nm.charAt(0).toUpperCase()+nm.slice(1);
+    const h=new Date().getHours();
+    $('#me-day').textContent=h<5?'Boa noite':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
+    $('#me-name').textContent=nm;
+    const pct=Math.min(100,S.saldo/SAQUE_MIN*100), falta=Math.max(0,SAQUE_MIN-S.saldo), ok=falta<=0;
+    $('#me-saldo').textContent=BRL(S.saldo); $('#me-bar').style.width=pct.toFixed(1)+'%';
+    $('.me-goal').classList.toggle('ok',ok);
+    $('#me-goal').textContent=ok?'Saque liberado! Toque para sacar via Pix.':`Faltam ${BRL(falta)} para sacar · meta ${BRL(SAQUE_MIN)}`;
+    const n=dayCount();
+    if(S.premium){ $('#me-today').textContent=n; $('#me-today-l').textContent='missões hoje · sem limite'; }
+    else{ $('#me-today').textContent=`${Math.min(n,DAILY_LIMIT)}/${DAILY_LIMIT}`; $('#me-today-l').textContent='missões hoje'; }
+    $('#me-streak').textContent=S.streak; $('#me-ok').textContent=S.okCount;
+  }catch(e){}
+}
 function hud(){
   const L=lvlOf(S.xp),N=nextOf(L);
   $('#h-lvl').textContent=L.n; $('#h-title').textContent=`${L.name} · +${L.bonus}%`;
@@ -1450,6 +1492,7 @@ function hud(){
   $('#w-saldo').textContent=BRL(S.saldo); metaUI(); $('#w-rev').textContent=BRL(S.rev); $('#w-total').textContent=BRL(S.total);
   $('#w-horas').textContent=`${Math.floor(S.mins/60)}h ${String(Math.round(S.mins%60)).padStart(2,'0')}min`;
   $('#w-ok').textContent=S.okCount;
+  meUI();
 }
 
 /* MISSÕES */
@@ -1912,7 +1955,7 @@ const emailOk=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 
 function enter(user,isNew){
   try{ localStorage.setItem(AUTH_KEY,JSON.stringify(user)); }catch(e){}
-  closeSheet(); showAuth(false);
+  closeSheet(); showAuth(false); meUI();
   const first=(user.name||'').split(' ')[0];
   go(VIEW||curHash()||'missoes');
   toast(isNew?`Conta criada! Bem-vindo, ${first} 🎉`:`Bem-vindo de volta${first?', '+first:''}!`);
