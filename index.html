@@ -1808,6 +1808,7 @@ $('#b-pix').addEventListener('click',()=>{
   modal(`<button class="x" data-close aria-label="Fechar">×</button>
     <h2>Sacar via Pix</h2>
     <p class="muted small" style="margin:0">Disponível: <b class="num" style="color:var(--cash)">${BRL(S.saldo)}</b> · mínimo ${BRL(SAQUE_MIN)} · sem taxa</p>
+    <p class="muted small" role="note" style="margin:0;background:var(--soft);padding:12px;border-radius:12px;line-height:1.45">Use uma chave Pix em seu nome. A titularidade deve ser confirmada pelo seu banco ou provedor. Este protótipo não valida chaves nem realiza saques reais. Nunca informe senhas ou códigos de autenticação.</p>
     <form id="pixf" style="display:flex;flex-direction:column;gap:12px">
       <div class="field"><label for="pk-t">Tipo de chave</label><select id="pk-t"><option>CPF</option><option>Celular</option><option>E-mail</option><option>Chave aleatória</option></select></div>
       <div class="field"><label for="pk">Chave Pix</label><input id="pk" placeholder="000.000.000-00" autocomplete="off"></div>
