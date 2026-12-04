@@ -1,6 +1,6 @@
 // Netlify Function: cria a cobrança Pix na NexusPag.
-// A chave NUNCA fica no código: configure NEXUS_API_KEY em Netlify > Site settings > Environment variables.
-const PRICE = 27.90; // valor fixo do Premium, definido aqui (o navegador não escolhe o preço)
+// A chave NUNCA fica no código: configure NEXUS_API_KEY no Netlify em Environment variables.
+const PRICE = 27.90;
 const API = 'https://nexuspag.com/api/pix/create';
 
 const cors = {
@@ -25,17 +25,26 @@ exports.handler = async (event) => {
   try {
     const r = await fetch(API, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': key },
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key.trim() },
       body: JSON.stringify({
-        amount: PRICE.toFixed(2),
+        amount: Number(PRICE.toFixed(2)),
         description: 'RecMoney Premium' + (email ? ' - ' + email : ''),
         external_id,
         expiration: 1800
       })
     });
+
     const j = await r.json().catch(() => ({}));
-    const t = j && j.data && j.data.transaction;
-    if (!r.ok || !t || !t.pix_copia_cola) return out(502, { error: 'Não foi possível gerar o Pix agora' });
+    const t = (j && j.transaction) || (j && j.data && j.data.transaction);
+
+    if (!r.ok || !t || !t.pix_copia_cola) {
+      return out(502, {
+        error: 'Não foi possível gerar o Pix agora',
+        gateway_status: r.status,
+        gateway_response: j
+      });
+    }
+
     return out(200, {
       external_id,
       amount: PRICE,
@@ -43,6 +52,9 @@ exports.handler = async (event) => {
       qr_code_base64: t.qr_code_base64 || ''
     });
   } catch (e) {
-    return out(502, { error: 'Falha ao falar com o provedor de pagamento' });
+    return out(502, {
+      error: 'Falha ao falar com o provedor de pagamento',
+      detalhe: e.message
+    });
   }
 };
