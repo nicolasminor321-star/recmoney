@@ -923,6 +923,15 @@ body.locked .nudge{display:none}
 .me-stats div{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
 .me-stats b{display:block;font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-.03em;white-space:nowrap}
 .me-stats span{font-size:12px;color:var(--muted);line-height:1.25;display:block}
+.pix-m{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:70;padding:16px}
+.pix-m.on{display:flex}
+.pix-c{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px 18px;width:100%;max-width:380px;max-height:92vh;overflow:auto;text-align:center}
+.pix-c h3{margin:0 0 10px;font-size:20px}
+.pix-c img{background:#fff;border-radius:12px;padding:8px;margin:6px auto 10px;display:block;max-width:100%;height:auto}
+.pix-c textarea{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:12px/1.4 monospace;resize:none;margin:6px 0 12px}
+.pix-s{font-size:13px;opacity:.75;margin:8px 0}
+.pix-e{color:#ff6b6b;opacity:1}
+.pix-x{position:absolute;top:8px;right:12px;background:none;border:0;color:var(--ink);font-size:26px;cursor:pointer;line-height:1}
 </style>
 </head>
 <body>
@@ -980,9 +989,7 @@ body.locked .nudge{display:none}
           <button class="btn ghost" data-auth="login">Já tenho conta</button>
         </div>
         <div class="a-trust">
-          <span><svg><use href="#i-check"/></svg>Grátis para começar</span>
           <span><svg><use href="#i-check"/></svg>Saque via Pix</span>
-          <span><svg><use href="#i-check"/></svg>Seu rosto não aparece</span>
         </div>
       </div>
       <div class="a-phone" aria-hidden="true">
@@ -1262,6 +1269,21 @@ body.locked .nudge{display:none}
 
 <nav class="tabbar" id="tabbar" aria-label="Navegação"></nav>
 <div class="scrim" id="scrim" role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
+<div class="pix-m" id="pix-m" role="dialog" aria-modal="true" aria-label="Pagar com Pix">
+  <div class="pix-c">
+    <button class="pix-x" id="pix-x" aria-label="Fechar">×</button>
+    <h3>Premium · R$ 27,90</h3>
+    <p class="pix-s" id="pix-load">Gerando seu Pix…</p>
+    <p class="pix-s pix-e" id="pix-err"></p>
+    <div id="pix-body" style="display:none">
+      <img id="pix-qr" alt="QR Code Pix" width="200" height="200">
+      <p class="pix-s">Escaneie o QR Code ou copie o código Pix abaixo. Vale por 30 minutos.</p>
+      <textarea id="pix-code" readonly rows="3"></textarea>
+      <button class="btn" id="pix-copy" type="button">Copiar código Pix</button>
+      <p class="pix-s">Depois de pagar, o Premium é liberado pelo link de acesso que enviamos para você.</p>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <div class="nudge" id="nudge" role="dialog" aria-live="polite" aria-label="Oferta Premium">
   <button class="nx" id="n-x" aria-label="Fechar">×</button>
@@ -1810,7 +1832,6 @@ $('#b-pix').addEventListener('click',()=>{
   modal(`<button class="x" data-close aria-label="Fechar">×</button>
     <h2>Sacar via Pix</h2>
     <p class="muted small" style="margin:0">Disponível: <b class="num" style="color:var(--cash)">${BRL(S.saldo)}</b> · mínimo ${BRL(SAQUE_MIN)} · sem taxa</p>
-    <p class="muted small" role="note" style="margin:0;background:var(--soft);padding:12px;border-radius:12px;line-height:1.45">Use uma chave Pix em seu nome. A titularidade deve ser confirmada pelo seu banco ou provedor. Este protótipo não valida chaves nem realiza saques reais. Nunca informe senhas ou códigos de autenticação.</p>
     <form id="pixf" style="display:flex;flex-direction:column;gap:12px">
       <div class="field"><label for="pk-t">Tipo de chave</label><select id="pk-t"><option>CPF</option><option>Celular</option><option>E-mail</option><option>Chave aleatória</option></select></div>
       <div class="field"><label for="pk">Chave Pix</label><input id="pk" placeholder="000.000.000-00" autocomplete="off"></div>
@@ -2009,18 +2030,36 @@ const f=()=>{const m=Math.floor(t/60),s=t%60;el.textContent=String(m).padStart(2
 setInterval(()=>{t++;f()},1000);})();
 
 /* ===== Premium: checkout e ativação por link assinado ===== */
-const CHECKOUT_URL=''; // cole aqui o link do seu checkout, ex.: 'https://pay.suaplataforma.com/xxxx'
 const PREMIUM_KEY={"kty":"EC","x":"q-zvB94tHMFukjm74AHqbSZQyy1-ejYW9HX3ipJZO8o","y":"GBke0lScrJAQVyn0kYcmVmYEPQFJhwQUXjVwKFvZHXk","crv":"P-256"}; // chave PÚBLICA: só confere assinaturas, não cria
 const REVOKED=[];
 /* Link fixo de entrega (vai na plataforma de pagamento). Aqui fica só o HASH da chave, não a chave. */
 const FIXED_KEYS=['c57790e73ed9a14a54d2165725abf1bfec6d92c9e3ee75a95a55206b1ee72035'];
 async function sha256hex(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
 async function fixedOk(k){ try{ return !!k&&!!crypto.subtle&&FIXED_KEYS.includes(await sha256hex(String(k))); }catch(e){ return false; } } // ids de links cancelados (reembolso/chargeback), ex.: ['a1b2c3d4']
-function goCheckout(){
-  if(!CHECKOUT_URL){ toast('Pagamento ainda não configurado. Volte em breve!'); return; }
-  let u=CHECKOUT_URL; try{ const usr=getUser(); if(usr&&usr.email){ const x=new URL(u); x.searchParams.set('email',usr.email); u=x.toString(); } }catch(e){}
-  window.open(u,'_blank','noopener');
+/* Pix: a chave da NexusPag fica só na Netlify Function (variável NEXUS_API_KEY). Aqui não há segredo. */
+const PIX_BASE=''; // se o site NÃO estiver na Netlify, ponha aqui a URL do site Netlify, ex.: 'https://recmoney.netlify.app'
+function pixUrl(){ return (PIX_BASE||'')+'/.netlify/functions/gerar-pix'; }
+function closePix(){ const m=$('#pix-m'); if(m) m.classList.remove('on'); }
+async function goCheckout(){
+  const m=$('#pix-m'); if(!m) return;
+  m.classList.add('on'); $('#pix-load').style.display='block'; $('#pix-body').style.display='none'; $('#pix-err').textContent='';
+  let email=''; try{ const usr=getUser(); if(usr&&usr.email) email=usr.email; }catch(e){}
+  try{
+    const r=await fetch(pixUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+    const j=await r.json();
+    if(!r.ok||!j.pix_copia_cola) throw new Error(j.error||'erro');
+    $('#pix-code').value=j.pix_copia_cola;
+    const q=$('#pix-qr'); if(j.qr_code_base64){ q.src=/^data:/.test(j.qr_code_base64)?j.qr_code_base64:'data:image/png;base64,'+j.qr_code_base64; q.style.display='block'; } else q.style.display='none';
+    $('#pix-load').style.display='none'; $('#pix-body').style.display='block';
+  }catch(e){
+    $('#pix-load').style.display='none'; $('#pix-err').textContent='Não foi possível gerar o Pix agora. Tente de novo em instantes.';
+  }
 }
+(function(){
+  const c=$('#pix-copy'); if(c) c.addEventListener('click',async()=>{ const v=$('#pix-code').value; try{ await navigator.clipboard.writeText(v); }catch(e){ $('#pix-code').select(); document.execCommand('copy'); } toast('Código Pix copiado'); });
+  const x=$('#pix-x'); if(x) x.addEventListener('click',closePix);
+  const m=$('#pix-m'); if(m) m.addEventListener('click',e=>{ if(e.target===m) closePix(); });
+})();
 const b64u=s=>{ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const b=atob(s), a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; };
 let PKEY=null;
 async function verifyToken(tok){
